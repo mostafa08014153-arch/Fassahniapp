@@ -1,0 +1,6 @@
+{
+  "name": "Fassahni App",
+  "description": "A clean, interactive Arabic-first mobile application for discovering places and outing planners.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

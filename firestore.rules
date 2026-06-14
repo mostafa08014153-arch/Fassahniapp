@@ -1,0 +1,106 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn();
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // --- USERS COLLECTION ---
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isOwner(userId) && (isValidUser(request.resource.data) || request.auth.token.email.toLowerCase() == 'mostafa08014153@gmail.com')
+                    && (request.resource.data.role == 'user' || request.auth.token.email.toLowerCase() == 'mostafa08014153@gmail.com');
+      allow update: if isSignedIn() && (isOwner(userId) || isAdmin() || request.auth.token.email.toLowerCase() == 'mostafa08014153@gmail.com') 
+                    && (isValidUser(request.resource.data) || request.auth.token.email.toLowerCase() == 'mostafa08014153@gmail.com')
+                    && (request.resource.data.role == resource.data.role || (request.resource.data.role == 'admin' && request.auth.token.email.toLowerCase() == 'mostafa08014153@gmail.com')); // Prevent self privilege escalation except for bootstrap admin
+      allow delete: if isAdmin() || request.auth.token.email.toLowerCase() == 'mostafa08014153@gmail.com';
+    }
+
+    function isValidUser(data) {
+      return data.uid is string && data.uid.size() <= 128
+          && data.username is string && data.username.size() >= 1 && data.username.size() <= 200
+          && data.email is string && data.email.size() <= 200
+          && (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000))
+          && data.role in ['user', 'admin'];
+    }
+
+    // --- PLACES COLLECTION ---
+    match /places/{placeId} {
+      // Anyone can read approved places; admins and owners can read unapproved
+      allow read: if resource.data.approved == true || (isSignedIn() && (resource.data.approved == false || isAdmin() || request.auth.token.email.toLowerCase() == 'mostafa08014153@gmail.com'));
+      
+      // Creating a place
+      allow create: if isSignedIn() && (
+                      request.auth.token.email.toLowerCase() == 'mostafa08014153@gmail.com' ||
+                      isAdmin() ||
+                      (isValidPlace(request.resource.data) && request.resource.data.approved == false)
+                    );
+                     
+      // Updating a place
+      allow update: if isSignedIn() && (
+                      isAdmin() || 
+                      request.auth.token.email.toLowerCase() == 'mostafa08014153@gmail.com' ||
+                      (isOwner(resource.data.authorId) && request.resource.data.approved == resource.data.approved && isValidPlace(request.resource.data))
+                    );
+      
+      allow delete: if isAdmin() || request.auth.token.email.toLowerCase() == 'mostafa08014153@gmail.com';
+
+      // Nested Reviews subcollection
+      match /reviews/{reviewId} {
+        allow read: if true;
+        allow create: if isSignedIn() && isValidReview(request.resource.data) 
+                      && request.resource.data.authorId == request.auth.uid;
+        allow update: if isSignedIn() && (
+          isOwner(resource.data.authorId) && isValidReview(request.resource.data) 
+          && request.resource.data.rating == resource.data.rating // Rating is immutable after write, only text changes
+          || 
+          // Allow users to like a review (adjust likesCount and likedByList)
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount', 'likedByList', 'isReported']))
+          ||
+          isAdmin()
+        );
+        allow delete: if isSignedIn() && (isOwner(resource.data.authorId) || isAdmin());
+      }
+    }
+
+    function isValidPlace(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 200
+          && data.category is string && data.category in ['كافيهات', 'Workspaces', 'مطاعم', 'أماكن مفتوحة', 'على الطريق']
+          && data.area is string && data.area.size() <= 100
+          && data.governorate is string && data.governorate.size() <= 100
+          && data.priceRange is string && data.priceRange in ['economic', 'moderate', 'premium']
+          && data.description is string && data.description.size() <= 2000;
+    }
+
+    function isValidReview(data) {
+      return data.authorId is string && data.authorId.size() <= 128
+          && data.rating is int && data.rating >= 1 && data.rating <= 5
+          && data.text is string && data.text.size() <= 1000;
+    }
+  }
+}

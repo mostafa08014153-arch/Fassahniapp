@@ -1,0 +1,89 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Public and private user account profile and contribution metrics.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Unique user authentication identifier" },
+        "username": { "type": "string", "description": "Display name of the user" },
+        "email": { "type": "string", "description": "Verified email of the user" },
+        "profilePic": { "type": "string", "description": "URL of the user profile picture" },
+        "bio": { "type": "string", "description": "Short bio or tagline" },
+        "savedPlaceIds": { "type": "array", "description": "IDs of favorited or bookmarked places" },
+        "role": { "type": "string", "enum": ["user", "admin"], "description": "User security authorization role" },
+        "contributionsCount": { "type": "integer", "description": "Number of places contributed and approved" },
+        "likesReceived": { "type": "integer", "description": "Total number of likes across reviews" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Account registration timestamp" }
+      },
+      "required": ["uid", "username", "email", "role"]
+    },
+    "Place": {
+      "title": "Place Registry",
+      "description": "Places, cafes, workspaces, restaurants, and outdoor spots across Egypt.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "description": "Place name in Arabic" },
+        "nameEn": { "type": "string", "description": "Place name in English" },
+        "category": { "type": "string", "enum": ["كافيهات", "Workspaces", "مطاعم", "أماكن مفتوحة", "على الطريق"] },
+        "governorate": { "type": "string" },
+        "governorateEn": { "type": "string" },
+        "area": { "type": "string" },
+        "areaEn": { "type": "string" },
+        "rating": { "type": "number" },
+        "googleMapsUrl": { "type": "string" },
+        "description": { "type": "string" },
+        "descriptionEn": { "type": "string" },
+        "address": { "type": "string" },
+        "addressEn": { "type": "string" },
+        "openingHours": { "type": "string" },
+        "contactNumber": { "type": "string" },
+        "coverImage": { "type": "string" },
+        "images": { "type": "array" },
+        "priceRange": { "type": "string", "enum": ["economic", "moderate", "premium"] },
+        "attributes": { "type": "object" },
+        "isFeatured": { "type": "boolean" },
+        "isSponsored": { "type": "boolean" },
+        "approved": { "type": "boolean" },
+        "authorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "category", "area", "governorate", "approved"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "User reviews and ratings for specific places.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "placeId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorAvatar": { "type": "string" },
+        "rating": { "type": "integer" },
+        "text": { "type": "string" },
+        "date": { "type": "string" },
+        "likesCount": { "type": "integer" },
+        "likedByList": { "type": "array" },
+        "photos": { "type": "array" },
+        "isReported": { "type": "boolean" }
+      },
+      "required": ["id", "placeId", "authorId", "rating", "text"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Primary user profiles collection."
+    },
+    "/places/{placeId}": {
+      "schema": "Place",
+      "description": "Master directories of public and approved outing spots."
+    },
+    "/places/{placeId}/reviews/{reviewId}": {
+      "schema": "Review",
+      "description": "Reviews nested inside their respective places."
+    }
+  }
+}
